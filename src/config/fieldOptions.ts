@@ -32,3 +32,24 @@ export const CURATED: Record<string, string[]> = {
   // wording will be dropped in).
   condition: ['Neu', 'Lagerware/NOS', 'Gebraucht'],
 };
+
+// Curated values that only apply to one product type. Columns like `material`
+// and `color` are shared across types but mean different lists per type, so
+// these are only offered when the endpoint is asked for that type.
+// Strap lists come from the client's spec sheet (UHRENBÄNDER). Stored language
+// follows the existing convention: materials/colours in English, clasp/fitting
+// in German; the dashboard and storefront translate them for display.
+export const CURATED_BY_TYPE: Record<string, Record<string, string[]>> = {
+  watch_straps: {
+    material: [
+      'Stainless Steel', 'Silicone', 'Rubber', 'Leather',
+      'Metal (not Stainless Steel)', 'Reptile', 'Top Leather / Bottom PU',
+    ],
+    color: [
+      'Black', 'Brown', 'Blue', 'Red', 'Yellow', 'Green', 'Gold', 'Silver',
+      'Grey', 'Orange', 'Beige', 'Turquoise', 'Purple', 'Multicolour',
+    ],
+    clasp: ['Dornschliesse', 'Faltschliesse'],
+    fitting: ['Gerade', 'Rundansatz', 'Spezialansatz'],
+  },
+};

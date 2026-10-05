@@ -234,6 +234,12 @@ async function nextArticleNumber(): Promise<string> {
   return `KO-${String(n).padStart(5, '0')}`;
 }
 
+// Required-field checks. Without these a missing name/price only surfaces as
+// Prisma's generic (and in production, masked) validation error, and a blank
+// name would be saved as-is.
+const hasName = (name: unknown): boolean => typeof name === 'string' && name.trim() !== '';
+const hasPrice = (price: unknown): boolean => typeof price === 'number' && price > 0;
+
 export const createProduct = async (req: Request, res: Response) => {
   const { themes: themeIds, ...data } = req.body;
 
@@ -243,12 +249,9 @@ export const createProduct = async (req: Request, res: Response) => {
     if (cat) data.categoryId = cat.id;
   }
 
-  // Article number is always system-assigned on create — any client value is
-  // ignored so it can never be set to the eBay number.
-  data.articleNumber = await nextArticleNumber();
-
   // Validation (replaces pre-save hooks)
-  if (data.price <= 0) throw new Error('Validation: Price must be greater than 0');
+  if (!hasName(data.name)) throw new Error('Validation: Name is required');
+  if (!hasPrice(data.price)) throw new Error('Validation: Price must be greater than 0');
   if (!data.isOnSale) delete data.originalPrice;
 
   // Validate themes belong to product's category
@@ -260,6 +263,11 @@ export const createProduct = async (req: Request, res: Response) => {
       throw new Error(`Validation: Theme "${wrongThemes[0].name}" does not belong to this product's category`);
     }
   }
+
+  // Article number is always system-assigned on create — any client value is
+  // ignored so it can never be set to the eBay number. Drawn last, once the
+  // checks above have passed, so a rejected request doesn't use one up.
+  data.articleNumber = await nextArticleNumber();
 
   const product = await prisma.product.create({
     data: {
@@ -296,7 +304,10 @@ export const updateProduct = async (req: Request, res: Response) => {
     if (cat) data.categoryId = cat.id;
   }
 
-  if (data.price !== undefined && data.price <= 0) {
+  if (data.name !== undefined && !hasName(data.name)) {
+    throw new Error('Validation: Name is required');
+  }
+  if (data.price !== undefined && !hasPrice(data.price)) {
     throw new Error('Validation: Price must be greater than 0');
   }
   if (data.isOnSale === false) delete data.originalPrice;
