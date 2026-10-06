@@ -8,6 +8,28 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+// ─── Field options ────────────────────────────────────────────────────────────
+// Admin-managed value lists for the fixed-option product fields (dashboard
+// dropdowns and storefront filters), per product type. `value` is what gets
+// stored on the product; the labels are what is shown per language (null →
+// the built-in translations, then the value itself).
+
+model FieldOption {
+  id           String   @id @default(uuid())
+  categoryType String
+  field        String
+  value        String
+  labelDe      String?
+  labelEn      String?
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([categoryType, field, value])
+  @@index([categoryType, field])
+  @@map("field_options")
+}
+
 // ─── User ─────────────────────────────────────────────────────────────────────
 
 model User {
@@ -28,12 +50,12 @@ model User {
 // ─── Category ─────────────────────────────────────────────────────────────────
 
 model Category {
-  id        String    @id @default(uuid())
+  id        String   @id @default(uuid())
   name      String
-  slug      String    @unique
+  slug      String   @unique
   nameEn    String?
-  createdAt DateTime  @default(now())
-  updatedAt DateTime  @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   themes   Theme[]
   products Product[]
@@ -44,16 +66,16 @@ model Category {
 // ─── Brand ────────────────────────────────────────────────────────────────────
 
 model Brand {
-  id         String    @id @default(uuid())
-  name       String    @unique
-  slug       String    @unique
+  id         String   @id @default(uuid())
+  name       String   @unique
+  slug       String   @unique
   categories String[]
   // Sidebar ordering + visibility for the MARKEN section (item 1/2). Additive
   // with safe defaults; brands render active-first, ordered by sortOrder then name.
-  sortOrder  Int       @default(0)
-  isActive   Boolean   @default(true)
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  sortOrder  Int      @default(0)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   products Product[]
 
@@ -94,23 +116,23 @@ model Product {
   brandId       String?
   category_type String
 
-  referenceNumber String?
-  articleNumber   String?
-  name            String
-  nameEn          String?
-  description     String?
-  descriptionEn   String?
+  referenceNumber  String?
+  articleNumber    String?
+  name             String
+  nameEn           String?
+  description      String?
+  descriptionEn    String?
   // Item 12: long-form story-telling / history text (HTML), separate from and in
   // addition to `description`. Optional; bilingual like the other content fields.
-  storyText       String? @db.Text
-  storyTextEn     String? @db.Text
-  price           Float
-  originalPrice   Float?
-  currency        String  @default("EUR")
-  isOnSale        Boolean @default(false)
-  stockQuantity   Int     @default(0)
-  isActive        Boolean @default(true)
-  isSecondHand    Boolean @default(false)
+  storyText        String? @db.Text
+  storyTextEn      String? @db.Text
+  price            Float
+  originalPrice    Float?
+  currency         String  @default("EUR")
+  isOnSale         Boolean @default(false)
+  stockQuantity    Int     @default(0)
+  isActive         Boolean @default(true)
+  isSecondHand     Boolean @default(false)
   // Condition (item 10). Replaces the used/new boolean for legal compliance
   // (most stock is NOS / Lagerware). `isSecondHand` kept above as a readable
   // fallback. `condition` holds a canonical key (Neu | Lagerware/NOS | Gebraucht);
@@ -132,7 +154,7 @@ model Product {
   packageContentsEn           String?
 
   // Images
-  images                  String[]
+  images String[]
 
   // Watch-specific
   gender                  String?
@@ -171,10 +193,30 @@ model Product {
   claspWidthMm Float?
   minLengthMm  Float?
   maxLengthMm  Float?
+  // 2026-10 strap spec ("Uhrbänder & Schließen"). `fitting` above holds the
+  // sheet's BANDANSATZ; `attachment` is its separate BEFESTIGUNG. Strap type
+  // (TYP) reuses `productType`, weight reuses `weightGrams`. Lengths are
+  // entered in cm now; the mm columns above are kept as a readable fallback.
+  isVintage    Boolean @default(false)
+  taperWidthMm Float?
+  attachment   String?
+  strapSize    String?
+  stitching    String?
+  texture      String?
+  claspColor   String?
+  // Total length of a strap; also the length of a piece of jewelry.
+  lengthCm     Float?
+  minLengthCm  Float?
+  maxLengthCm  Float?
+  thicknessMm  Float?
 
-  // Box-specific
-  capacity   String?
-  dimensions String?
+  // Box-specific. `dimensions` is the outer size and `material` (shared, below)
+  // the base material; inner size, covering and imprint were added 2026-10.
+  capacity        String?
+  dimensions      String?
+  innerDimensions String?
+  coverMaterial   String?
+  imprint         String?
 
   // Bundle-specific
   bundleType      String?
@@ -196,6 +238,11 @@ model Product {
   ringSizeCircumference String?
   chainLengthMm         Float?
   chainWidthMm          Float?
+  // 2026-10 jewelry spec: material and colour are multiple-choice (style uses
+  // the shared `styles` list above). The single `material` / `color` columns
+  // stay in use for straps and boxes.
+  materials             String[] @default([])
+  colors                String[] @default([])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

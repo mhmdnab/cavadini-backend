@@ -30,21 +30,40 @@ describe('GET /api/meta/field-options', () => {
 });
 
 describe('GET /api/meta/field-options?category_type=…', () => {
-  it('offers the fixed strap lists for watch_straps', async () => {
+  it('offers the client lists for watch_straps, in the client\'s order', async () => {
     const res = await api.get('/api/meta/field-options?category_type=watch_straps');
     expect(res.status).toBe(200);
-    expect(res.body.material).toEqual(expect.arrayContaining(['Leather', 'Stainless Steel', 'Reptile']));
-    expect(res.body.color).toEqual(expect.arrayContaining(['Black', 'Turquoise', 'Multicolour']));
-    expect(res.body.clasp).toEqual(expect.arrayContaining(['Dornschliesse', 'Faltschliesse']));
-    expect(res.body.fitting).toEqual(expect.arrayContaining(['Gerade', 'Rundansatz', 'Spezialansatz']));
+    expect(res.body.material).toEqual(expect.arrayContaining(['Leder', 'Edelstahl', 'Leder/Reptil']));
+    expect(res.body.color).toEqual(expect.arrayContaining(['Schwarz', 'Türkis', 'Weinrot']));
+    expect(res.body.clasp).toEqual(expect.arrayContaining(['Dornschließe', 'Faltschließe']));
+    expect(res.body.fitting.slice(0, 6)).toEqual(['Gerade', 'Rundansatz', 'Stufenanstoss', 'H-Anstoss', 'Spezialansatz', 'Swatch-kompatibel']);
+    expect(res.body.stitching[0]).toBe('Ohne Naht');
   });
 
   it('does not offer the strap lists to other product types', async () => {
     const res = await api.get('/api/meta/field-options?category_type=jewelry');
     expect(res.status).toBe(200);
     expect(res.body.fitting).not.toContain('Gerade');
-    expect(res.body.material).not.toContain('Reptile');
+    expect(res.body.material).not.toContain('Leder/Reptil');
+    expect(res.body.materials).toEqual(expect.arrayContaining(['Bernstein', 'Zirkonia']));
     expect(res.body.gender).toContain('Unisex'); // type-independent lists still apply
+  });
+
+  it('lists a watch colour even when no watch uses it yet', async () => {
+    // The client could not pick "Orange" because lists only showed used values.
+    const res = await api.get('/api/meta/field-options?category_type=watches');
+    expect(res.body.dialColor).toContain('Orange');
+    expect(res.body.strapColor).toContain('Orange');
+  });
+
+  it('does not repeat a listed value that a product stores in different casing', async () => {
+    const watches = await categoryBySlug('watches');
+    const p = await prisma.product.create({
+      data: { category_type: 'watches', categoryId: watches.id, name: 'FO casing', price: 10, dialColor: 'orange' },
+    });
+    scopedIds.push(p.id);
+    const res = await api.get('/api/meta/field-options?category_type=watches');
+    expect(res.body.dialColor.filter((v: string) => v.toLowerCase() === 'orange')).toEqual(['Orange']);
   });
 
   it('only lists values used by products of that type', async () => {
@@ -68,5 +87,20 @@ describe('GET /api/meta/field-options?category_type=…', () => {
     // Without the parameter the endpoint behaves as before: everything.
     const all = await api.get('/api/meta/field-options');
     expect(all.body.material).toEqual(expect.arrayContaining([strapMaterial, jewelryMaterial]));
+  });
+});
+
+describe('GET /api/meta/field-option-labels', () => {
+  it('returns the display labels of a type\'s listed values', async () => {
+    const straps = await api.get('/api/meta/field-option-labels?category_type=watch_straps');
+    expect(straps.status).toBe(200);
+    expect(straps.body.material.Leder).toEqual({ de: null, en: 'Leather' });
+    const watches = await api.get('/api/meta/field-option-labels?category_type=watches');
+    expect(watches.body.caseColor['Rose Gold']).toEqual({ de: 'Rotgold', en: null });
+  });
+
+  it('requires a product type', async () => {
+    const res = await api.get('/api/meta/field-option-labels');
+    expect(res.status).toBe(400);
   });
 });

@@ -6,6 +6,7 @@ import adminImagesRouter from './adminImages';
 import adminBrandsRouter from './adminBrands';
 import adminCategoriesRouter from './adminCategories';
 import adminThemesRouter from './adminThemes';
+import adminFieldOptionsRouter from './adminFieldOptions';
 import {
   createProduct,
   updateProduct,
@@ -20,6 +21,7 @@ router.use(adminImagesRouter);
 router.use('/brands', adminBrandsRouter);
 router.use('/categories', adminCategoriesRouter);
 router.use('/themes', adminThemesRouter);
+router.use('/field-options', adminFieldOptionsRouter);
 
 // ─── Stats ────────────────────────────────────────────────────────────────────
 router.get('/stats', async (_req: Request, res: Response) => {

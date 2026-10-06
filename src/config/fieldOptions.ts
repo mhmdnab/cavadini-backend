@@ -6,10 +6,13 @@ export const SCALAR_OPTION_FIELDS = [
   'waterResistance', 'watchShape', 'caseFinish', 'crystalType',
   'bezel', 'caseBack', 'dialPattern', 'settingAdornment', 'clasp',
   'fitting', 'material', 'color', 'productType', 'condition',
+  // 2026-10 category spec: straps & clasps, boxes
+  'attachment', 'strapSize', 'stitching', 'texture', 'claspColor',
+  'imprint', 'coverMaterial',
 ] as const;
 
 // String[] fields whose element values are also offered as options.
-export const ARRAY_OPTION_FIELDS = ['functions', 'styles'] as const;
+export const ARRAY_OPTION_FIELDS = ['functions', 'styles', 'materials', 'colors'] as const;
 
 // Curated base values guaranteed to appear even when no product uses them yet.
 // Distinct DB values are merged on top, so custom entries still surface.
@@ -33,23 +36,13 @@ export const CURATED: Record<string, string[]> = {
   condition: ['Neu', 'Lagerware/NOS', 'Gebraucht'],
 };
 
-// Curated values that only apply to one product type. Columns like `material`
-// and `color` are shared across types but mean different lists per type, so
-// these are only offered when the endpoint is asked for that type.
-// Strap lists come from the client's spec sheet (UHRENBÄNDER). Stored language
-// follows the existing convention: materials/colours in English, clasp/fitting
-// in German; the dashboard and storefront translate them for display.
-export const CURATED_BY_TYPE: Record<string, Record<string, string[]>> = {
-  watch_straps: {
-    material: [
-      'Stainless Steel', 'Silicone', 'Rubber', 'Leather',
-      'Metal (not Stainless Steel)', 'Reptile', 'Top Leather / Bottom PU',
-    ],
-    color: [
-      'Black', 'Brown', 'Blue', 'Red', 'Yellow', 'Green', 'Gold', 'Silver',
-      'Grey', 'Orange', 'Beige', 'Turquoise', 'Purple', 'Multicolour',
-    ],
-    clasp: ['Dornschliesse', 'Faltschliesse'],
-    fitting: ['Gerade', 'Rundansatz', 'Spezialansatz'],
-  },
-};
+// Per-type value lists (strap materials, box colours, watch dial colours, …)
+// are not kept in code: they live in the `field_options` table so they can be
+// edited in the dashboard. The CURATED lists above apply to every type.
+
+/** Every field that can have a value list. */
+export const OPTION_FIELDS: ReadonlySet<string> = new Set([...SCALAR_OPTION_FIELDS, ...ARRAY_OPTION_FIELDS]);
+
+export const PRODUCT_TYPES: ReadonlySet<string> = new Set([
+  'watches', 'watch_straps', 'bundles', 'watch_boxes', 'workshop', 'jewelry',
+]);
