@@ -152,6 +152,11 @@ model Product {
   safetyInfoEn                String?
   packageContents             String?
   packageContentsEn           String?
+  // GPSR links (Dec 2026). A product has a manufacturer, an EU responsible
+  // person, both, or (inactive only) neither. They replace the four free-text
+  // columns above, which stay as a read-only fallback until migration is checked.
+  manufacturerId              String?
+  responsiblePersonId         String?
 
   // Images
   images String[]
@@ -247,14 +252,18 @@ model Product {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  category      Category       @relation(fields: [categoryId], references: [id])
-  brand         Brand?         @relation(fields: [brandId], references: [id])
-  productThemes ProductTheme[]
-  orderItems    OrderItem[]
-  cartItems     CartItem[]
+  category          Category           @relation(fields: [categoryId], references: [id])
+  brand             Brand?             @relation(fields: [brandId], references: [id])
+  manufacturer      ComplianceContact? @relation("ProductManufacturer", fields: [manufacturerId], references: [id])
+  responsiblePerson ComplianceContact? @relation("ProductResponsiblePerson", fields: [responsiblePersonId], references: [id])
+  productThemes     ProductTheme[]
+  orderItems        OrderItem[]
+  cartItems         CartItem[]
 
   @@index([categoryId])
   @@index([brandId])
+  @@index([manufacturerId])
+  @@index([responsiblePersonId])
   @@index([isOnSale])
   @@index([isActive])
   @@index([isSecondHand])
@@ -275,6 +284,31 @@ model Product {
 }
 
 // ─── ProductTheme (M:M junction) ─────────────────────────────────────────────
+
+// A manufacturer or EU responsible person (GPSR). One table for both roles: the
+// role comes from which product link points here, so an EU person can never be
+// shown as the maker. Addresses are not translated, so there are no EN columns.
+model ComplianceContact {
+  id          String   @id @default(uuid())
+  name        String // company or trade name, shown as is
+  street      String
+  postalCode  String
+  city        String
+  country     String // ISO code, e.g. DE, JP
+  email       String?
+  contactUrl  String? // contact page, not just a homepage
+  isOutsideEU Boolean  @default(false)
+  note        String? // internal only, never shown
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  manufacturedProducts Product[] @relation("ProductManufacturer")
+  responsibleProducts  Product[] @relation("ProductResponsiblePerson")
+
+  @@unique([name, postalCode])
+  @@map("compliance_contacts")
+}
 
 model ProductTheme {
   productId String

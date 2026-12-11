@@ -7,6 +7,7 @@ import adminBrandsRouter from './adminBrands';
 import adminCategoriesRouter from './adminCategories';
 import adminThemesRouter from './adminThemes';
 import adminFieldOptionsRouter from './adminFieldOptions';
+import adminComplianceContactsRouter from './adminComplianceContacts';
 import {
   createProduct,
   updateProduct,
@@ -22,6 +23,7 @@ router.use('/brands', adminBrandsRouter);
 router.use('/categories', adminCategoriesRouter);
 router.use('/themes', adminThemesRouter);
 router.use('/field-options', adminFieldOptionsRouter);
+router.use('/compliance-contacts', adminComplianceContactsRouter);
 
 // ─── Stats ────────────────────────────────────────────────────────────────────
 router.get('/stats', async (_req: Request, res: Response) => {
@@ -49,11 +51,13 @@ router.get('/stats', async (_req: Request, res: Response) => {
 
 // ─── Products ─────────────────────────────────────────────────────────────────
 router.get('/products', async (req: Request, res: Response) => {
-  const { search, category_type, includeInactive, page: pageParam, limit: limitParam } =
+  const { search, category_type, includeInactive, missingContacts, page: pageParam, limit: limitParam } =
     req.query as Record<string, string | undefined>;
 
   const where: Prisma.ProductWhereInput = {};
   if (includeInactive !== 'true') where.isActive = true;
+  // GPSR gap finder: active products linked to neither a manufacturer nor an EU person.
+  if (missingContacts === 'true') Object.assign(where, { isActive: true, manufacturerId: null, responsiblePersonId: null });
   if (category_type) where.category_type = category_type;
   if (search) {
     where.OR = [

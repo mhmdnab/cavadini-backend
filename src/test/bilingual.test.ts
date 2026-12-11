@@ -21,6 +21,7 @@ describe('bilingual product fields', () => {
         description: 'Beschreibung',
         descriptionEn: 'Description',
         price: 100,
+        manufacturerInfo: 'Test GmbH, Teststr. 1, 10115 Berlin',
       });
     expect(res.status).toBe(201);
     expect(res.body.nameEn).toBe('Test Watch');

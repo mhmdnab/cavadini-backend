@@ -8,3 +8,5 @@ public/
 dist/
 
 *.dump
+# Phase 5 review file (company addresses, edited by hand)
+compliance-review*.csv

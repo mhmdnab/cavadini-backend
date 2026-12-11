@@ -172,13 +172,13 @@ describe('article numbers', () => {
       api.post('/api/admin/products').set('Authorization', `Bearer ${adminToken()}`).send(body);
     const seq = (articleNumber: string) => Number(articleNumber.replace('KO-', ''));
 
-    const first = await post({ category_type: 'watches', name: 'Seq A', price: 10 });
+    const first = await post({ category_type: 'watches', name: 'Seq A', price: 10, manufacturerInfo: 'Test GmbH' });
     createdIds.push(first.body.id);
     const rejectedName = await post({ category_type: 'watches', price: 10 });
     const rejectedTheme = await post({ category_type: 'watches', categoryId: watches.id, name: 'Seq bad theme', price: 10, themes: [jewelryTheme.id] });
     expect(rejectedName.status).toBe(400);
     expect(rejectedTheme.status).toBe(400);
-    const second = await post({ category_type: 'watches', name: 'Seq B', price: 10 });
+    const second = await post({ category_type: 'watches', name: 'Seq B', price: 10, manufacturerInfo: 'Test GmbH' });
     createdIds.push(second.body.id);
 
     expect(seq(second.body.articleNumber)).toBe(seq(first.body.articleNumber) + 1);

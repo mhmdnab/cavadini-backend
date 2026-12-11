@@ -175,10 +175,26 @@ export const getProducts = async (req: Request, res: Response) => {
   });
 };
 
+// GPSR contact fields shown on the product page. `note`, `isActive` and the
+// timestamps are internal and never leave the API on a product.
+const CONTACT_SELECT = {
+  id: true,
+  name: true,
+  street: true,
+  postalCode: true,
+  city: true,
+  country: true,
+  email: true,
+  contactUrl: true,
+  isOutsideEU: true,
+} as const;
+
 const PRODUCT_INCLUDE = {
   category: true,
   brand: true,
   productThemes: { include: { theme: true } },
+  manufacturer: { select: CONTACT_SELECT },
+  responsiblePerson: { select: CONTACT_SELECT },
 } as const;
 
 type ProductWithRelations = Prisma.ProductGetPayload<{ include: typeof PRODUCT_INCLUDE }>;
@@ -240,6 +256,47 @@ async function nextArticleNumber(): Promise<string> {
 const hasName = (name: unknown): boolean => typeof name === 'string' && name.trim() !== '';
 const hasPrice = (price: unknown): boolean => typeof price === 'number' && price > 0;
 
+const COMPLIANCE_KEYS = ['isActive', 'manufacturerId', 'responsiblePersonId', 'manufacturerInfo', 'responsiblePersonEU'] as const;
+type ComplianceFields = Partial<Record<(typeof COMPLIANCE_KEYS)[number], unknown>>;
+
+// Old free-text fields take HTML; an editor's "<p><br></p>" counts as empty.
+const hasText = (v: unknown): boolean =>
+  typeof v === 'string' && v.replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').trim() !== '';
+
+/**
+ * GPSR: an active product needs a manufacturer, an EU responsible person, or
+ * both. During the move to linked contacts the old free text also counts.
+ * Inactive drafts may have neither.
+ */
+export function missingComplianceContact(p: ComplianceFields): boolean {
+  if (p.isActive === false) return false;
+  return !p.manufacturerId && !p.responsiblePersonId && !hasText(p.manufacturerInfo) && !hasText(p.responsiblePersonEU);
+}
+
+/**
+ * Normalises the contact links in a create/update body and checks they exist.
+ * The relation objects are dropped: the admin GET returns them, so the dashboard
+ * sends them back, and Prisma would reject them as nested writes.
+ */
+async function prepareComplianceLinks(data: Record<string, unknown>): Promise<void> {
+  delete data.manufacturer;
+  delete data.responsiblePerson;
+  for (const key of ['manufacturerId', 'responsiblePersonId'] as const) {
+    if (data[key] === undefined) continue;
+    if (data[key] === '' || data[key] === null) {
+      data[key] = null;
+      continue;
+    }
+    const found =
+      typeof data[key] === 'string' &&
+      (await prisma.complianceContact.findUnique({ where: { id: data[key] as string }, select: { id: true } }));
+    if (!found) throw new Error(`Validation: ${key} does not match a known contact`);
+  }
+}
+
+const COMPLIANCE_MESSAGE =
+  'Validation: An active product needs a manufacturer or an EU responsible person (at least one)';
+
 export const createProduct = async (req: Request, res: Response) => {
   const { themes: themeIds, ...data } = req.body;
 
@@ -252,6 +309,8 @@ export const createProduct = async (req: Request, res: Response) => {
   // Validation (replaces pre-save hooks)
   if (!hasName(data.name)) throw new Error('Validation: Name is required');
   if (!hasPrice(data.price)) throw new Error('Validation: Price must be greater than 0');
+  await prepareComplianceLinks(data);
+  if (missingComplianceContact(data)) throw new Error(COMPLIANCE_MESSAGE);
   if (!data.isOnSale) delete data.originalPrice;
 
   // Validate themes belong to product's category
@@ -276,11 +335,7 @@ export const createProduct = async (req: Request, res: Response) => {
         productThemes: { create: themeIds.map((id: string) => ({ themeId: id })) },
       }),
     },
-    include: {
-      category: true,
-      brand: true,
-      productThemes: { include: { theme: true } },
-    },
+    include: PRODUCT_INCLUDE,
   });
 
   res.status(201).json({
@@ -312,6 +367,17 @@ export const updateProduct = async (req: Request, res: Response) => {
   }
   if (data.isOnSale === false) delete data.originalPrice;
 
+  // Only re-check the GPSR rule when the request touches it, so an unrelated
+  // edit (e.g. images) of an older product without contacts still goes through.
+  await prepareComplianceLinks(data);
+  if (COMPLIANCE_KEYS.some((k) => data[k] !== undefined)) {
+    const existing = await prisma.product.findUnique({
+      where: { id: req.params.id },
+      select: { isActive: true, manufacturerId: true, responsiblePersonId: true, manufacturerInfo: true, responsiblePersonEU: true },
+    });
+    if (existing && missingComplianceContact({ ...existing, ...data })) throw new Error(COMPLIANCE_MESSAGE);
+  }
+
   // Validate themes belong to the product's category (mirrors createProduct).
   // The effective category is the one being set, or the product's current one.
   if (themeIds && themeIds.length > 0) {
@@ -342,11 +408,7 @@ export const updateProduct = async (req: Request, res: Response) => {
         },
       }),
     },
-    include: {
-      category: true,
-      brand: true,
-      productThemes: { include: { theme: true } },
-    },
+    include: PRODUCT_INCLUDE,
   });
 
   res.json({
@@ -402,11 +464,7 @@ export const duplicateProduct = async (req: Request, res: Response) => {
         create: productThemes.map((pt) => ({ themeId: pt.themeId })),
       },
     },
-    include: {
-      category: true,
-      brand: true,
-      productThemes: { include: { theme: true } },
-    },
+    include: PRODUCT_INCLUDE,
   });
 
   res.status(201).json({
